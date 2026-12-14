@@ -13,6 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppHeader } from '@/components/app-header';
+import { PageHead } from '@/components/page-head';
 import ParallaxScrollView from '@/components/parallax-scroll-view';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -120,6 +121,11 @@ export default function TabTwoScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
+      <PageHead
+        title="About the Artist"
+        description="Meet Dileep Kampati, the artist behind Kushalopari Arts. Follow on Instagram and Facebook, or get in touch to order a custom portrait."
+        path="/explore"
+      />
       <View style={[styles.column, { maxWidth: layout.contentMax }]}>
         <View style={styles.headerPad}>
           <AppHeader showBack />

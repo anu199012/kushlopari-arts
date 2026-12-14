@@ -20,6 +20,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppHeader } from "@/components/app-header";
+import { PageHead } from "@/components/page-head";
 import { CircleIconButton } from "@/components/circle-icon-button";
 import { db } from "../../src/firebaseConfig";
 import {
@@ -246,6 +247,7 @@ export default function HomeScreen() {
   if (loading) {
     return (
       <View style={styles.loadingWrap}>
+        <PageHead path="/" />
         <ActivityIndicator size="large" color="#fff" />
       </View>
     );
@@ -331,6 +333,7 @@ export default function HomeScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: "black" }}>
+      <PageHead path="/" />
       <View style={{ paddingHorizontal: 16, paddingTop: 12, zIndex: 20 }}>
         <AppHeader
           right={

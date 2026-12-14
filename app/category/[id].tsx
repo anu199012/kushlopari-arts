@@ -31,6 +31,7 @@ import {
   PinchGestureHandlerStateChangeEvent,
 } from "react-native-gesture-handler";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { PageHead } from "@/components/page-head";
 import { CircleIconButton } from "@/components/circle-icon-button";
 import { db } from "../../src/firebaseConfig";
 import {
@@ -82,6 +83,7 @@ export default function CategoryDetailScreen() {
   const storage = getStorage();
 
   const { width: runtimeWidth, height: runtimeHeight } = useWindowDimensions();
+  const pagePath = `/category/${encodeURIComponent(String(id ?? ""))}`;
   const CARD_WIDTH = Math.round(runtimeWidth);
   const CARD_HEIGHT = Math.round(runtimeHeight * CARD_ASPECT);
   const ITEM_FULL_LENGTH = CARD_WIDTH;
@@ -305,6 +307,7 @@ export default function CategoryDetailScreen() {
   if (loading) {
     return (
       <SafeView style={styles.centered}>
+        <PageHead title="Gallery" />
         <StatusBar barStyle="light-content" />
         <ActivityIndicator size="large" color="#fff" />
       </SafeView>
@@ -314,6 +317,7 @@ export default function CategoryDetailScreen() {
   if (!category) {
     return (
       <SafeView style={styles.centered}>
+        <PageHead title="Gallery" />
         <Pressable
           onPress={() => router.back()}
           hitSlop={12}
@@ -334,6 +338,11 @@ export default function CategoryDetailScreen() {
 
   return (
     <SafeAreaView style={styles.page}>
+      <PageHead
+        title={name}
+        description={`${name} by artist Dileep Kampati. View the gallery and order a custom piece on WhatsApp.`}
+        path={pagePath}
+      />
       <StatusBar barStyle="light-content" />
       {/* Header */}
       <SafeView style={styles.header}>
