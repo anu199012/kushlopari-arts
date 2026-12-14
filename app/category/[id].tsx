@@ -39,9 +39,7 @@ import {
 
 
 
-const HORIZONTAL_PADDING = 0;
 const CARD_ASPECT = 0.55; // relative height proportion (you can change)
-const ITEM_SPACING = 0; // no spacing between items when full-width
 
 /**
  * SafeView
@@ -174,7 +172,7 @@ export default function CategoryDetailScreen() {
               ),
             ];
           }
-        } else if ((!imagesArray || imagesArray.length === 0) && data.imageUrl) {
+        } else if (imagesArray.length === 0 && typeof data.imageUrl === "string" && data.imageUrl) {
           imagesArray = [data.imageUrl];
         }
 
@@ -244,7 +242,7 @@ export default function CategoryDetailScreen() {
     }
     setCurrentIndex(newIndex);
     animateFade(newIndex);
-  }, [currentIndex, animateFade]);
+  }, [currentIndex, animateFade, ITEM_FULL_LENGTH]);
 
   const handleNext = useCallback(() => {
     const newIndex = Math.min(imageUrls.length - 1, currentIndex + 1);
@@ -256,7 +254,7 @@ export default function CategoryDetailScreen() {
     }
     setCurrentIndex(newIndex);
     animateFade(newIndex);
-  }, [currentIndex, imageUrls.length, animateFade]);
+  }, [currentIndex, imageUrls.length, animateFade, ITEM_FULL_LENGTH]);
 
   const onPressShare = async () => {
     const url = imageUrls[currentIndex] ?? undefined;
