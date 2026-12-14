@@ -91,7 +91,6 @@ export async function fetchCategories(): Promise<CategoryDoc[]> {
     const name = pickDisplayName(data, d.id);
     list.push({
       id: d.id,
-      name,
       imageUrl: (data.imageUrl as string) ?? null,
       images: asImageList(data),
       order: typeof data.order === "number" ? data.order : undefined,

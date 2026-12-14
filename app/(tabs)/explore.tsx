@@ -63,7 +63,6 @@ export default function TabTwoScreen() {
     // Breakpoints tuned for phone → 13" laptop → large desktop
     const isPhone = width < 600;
     const isLaptop = width >= 600 && width < 1280;
-    const isDesktop = width >= 1280;
 
     const contentMax = isPhone ? width : isLaptop ? 1180 : 1280;
     const columnWidth = Math.min(width, contentMax);

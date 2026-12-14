@@ -150,7 +150,7 @@ export default function HomeScreen() {
     };
 
     fetch();
-  }, []);
+  }, [floatAnims]);
   // =================================
 
   // ===== SORTED DATA (Matches First) =====
@@ -224,7 +224,7 @@ export default function HomeScreen() {
       animations.forEach((a) => a.stop());
       floatAnims.forEach((anim) => anim.setValue({ x: 0, y: 0 }));
     };
-  }, [data, hoveredId]); // Removed searchText from dependency
+  }, [data, hoveredId, floatAnims]); // Removed searchText from dependency
   // =================================
 
   // ===== RESPONSIVE COLUMNS =====
