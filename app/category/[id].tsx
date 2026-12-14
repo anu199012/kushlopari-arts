@@ -4,13 +4,15 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { doc, getDoc } from "firebase/firestore";
 import { getDownloadURL, getStorage, ref } from "firebase/storage";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Animated,
   FlatList,
   GestureResponderEvent,
+  Image,
   Modal,
+  PanResponder,
   Platform,
   Pressable,
   ScrollView,
@@ -29,6 +31,7 @@ import {
   PinchGestureHandlerStateChangeEvent,
 } from "react-native-gesture-handler";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { CircleIconButton } from "@/components/circle-icon-button";
 import { db } from "../../src/firebaseConfig";
 import {
   normalizeCategoryData,
@@ -88,6 +91,15 @@ export default function CategoryDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [fullscreenOpen, setFullscreenOpen] = useState(false);
+  const [zoom, setZoom] = useState(MIN_ZOOM);
+  const [fsIndex, setFsIndex] = useState(0);
+  const [fsZoom, setFsZoom] = useState(MIN_ZOOM);
+  const [fsSize, setFsSize] = useState<{ w: number; h: number } | null>(null);
+  const fsListRef = useRef<FlatList<string> | null>(null);
+
+  // Switching images always starts the next one at 100%.
+  useEffect(() => setZoom(MIN_ZOOM), [currentIndex]);
+  useEffect(() => setFsZoom(MIN_ZOOM), [fsIndex]);
   const fadeAnim = useRef(new Animated.Value(1)).current;
 
   const flatListRef = useRef<FlatList<string> | null>(null);
@@ -269,8 +281,26 @@ export default function CategoryDetailScreen() {
     }
   };
 
-  const openFullscreen = () => setFullscreenOpen(true);
-  const closeFullscreen = () => setFullscreenOpen(false);
+  const openFullscreen = () => {
+    setFsIndex(currentIndex);
+    setFsZoom(MIN_ZOOM);
+    setFullscreenOpen(true);
+  };
+
+  const closeFullscreen = () => {
+    setFullscreenOpen(false);
+    // Return to the gallery on the image that was last viewed fullscreen.
+    if (fsIndex !== currentIndex) {
+      setCurrentIndex(fsIndex);
+      flatListRef.current?.scrollToOffset({ offset: fsIndex * ITEM_FULL_LENGTH, animated: false });
+    }
+  };
+
+  const goToFullscreenIndex = (index: number) => {
+    if (!fsSize || index < 0 || index >= imageUrls.length) return;
+    fsListRef.current?.scrollToOffset({ offset: index * fsSize.w, animated: true });
+    setFsIndex(index);
+  };
 
   if (loading) {
     return (
@@ -331,7 +361,6 @@ export default function CategoryDetailScreen() {
           {
             height: CARD_HEIGHT,
             marginTop: 16,
-            marginBottom: 8,
           },
         ]}
       >
@@ -352,10 +381,17 @@ export default function CategoryDetailScreen() {
               showsHorizontalScrollIndicator={false}
               snapToInterval={ITEM_FULL_LENGTH}
               decelerationRate="fast"
-              renderItem={({ item }) => (
+              renderItem={({ item, index }) => (
                 <SafeView style={{ width: CARD_WIDTH, height: CARD_HEIGHT, alignItems: "center", justifyContent: "center" }}>
                   <SafeView style={{ width: "100%", height: "100%", borderRadius: 0, overflow: "hidden", backgroundColor: "#000", justifyContent: "center", alignItems: "center" }}>
-                    <ZoomableImage uri={item} width={CARD_WIDTH} height={CARD_HEIGHT} onTap={openFullscreen} />
+                    <ZoomableImage
+                      uri={item}
+                      width={CARD_WIDTH}
+                      height={CARD_HEIGHT}
+                      zoom={index === currentIndex ? zoom : MIN_ZOOM}
+                      onZoomChange={setZoom}
+                      onTap={openFullscreen}
+                    />
                   </SafeView>
                 </SafeView>
               )}
@@ -391,20 +427,32 @@ export default function CategoryDetailScreen() {
                   <Text style={styles.arrowText}>›</Text>
                 </Pressable>
 
-                <SafeView style={styles.indexBadge}>
-                  <Text style={styles.indexBadgeText}>
-                    {currentIndex + 1} / {imagesForList.length}
-                  </Text>
-                </SafeView>
               </>
             )}
-
-            <Pressable onPress={onPressShare} style={styles.shareButton}>
-              <Text style={styles.shareText}>Share</Text>
-            </Pressable>
           </Animated.View>
         )}
       </SafeView>
+
+      {/* Toolbar below the image: Share | zoom | counter (never covers the artwork) */}
+      {imagesForList.length > 0 && (
+        <View style={styles.toolbar}>
+          <View style={styles.toolbarSide}>
+            <Pressable onPress={onPressShare} style={styles.shareButton} accessibilityRole="button">
+              <Text style={styles.shareText}>Share</Text>
+            </Pressable>
+          </View>
+          <ZoomControls zoom={zoom} onChange={setZoom} />
+          <View style={[styles.toolbarSide, styles.toolbarRight]}>
+            {imagesForList.length > 1 && (
+              <SafeView style={styles.indexBadge}>
+                <Text style={styles.indexBadgeText}>
+                  {currentIndex + 1} / {imagesForList.length}
+                </Text>
+              </SafeView>
+            )}
+          </View>
+        </View>
+      )}
 
       {/* Description below images */}
       <SafeView style={styles.descriptionArea}>
@@ -429,62 +477,234 @@ export default function CategoryDetailScreen() {
           <SafeView style={{ width: 40 }} />
         </SafeView>
 
-        <SafeView style={styles.fullscreenContent}>
-          <FlatList
-            data={imagesForList}
-            keyExtractor={(it, idx) => `${idx}-${it}`}
-            horizontal
-            pagingEnabled
-            initialScrollIndex={currentIndex}
-            getItemLayout={(_, index) => ({ length: runtimeWidth, offset: runtimeWidth * index, index })}
-            renderItem={({ item }) => (
-              <SafeView style={{ width: runtimeWidth, height: runtimeHeight, alignItems: "center", justifyContent: "center", backgroundColor: "#000" }}>
-                <ZoomableImage uri={item} width={runtimeWidth} height={runtimeHeight * 0.92} />
+        <View
+          style={styles.fullscreenContent}
+          onLayout={(e) => {
+            const { width: w, height: h } = e.nativeEvent.layout;
+            if (!fsSize || fsSize.w !== w || fsSize.h !== h) setFsSize({ w, h });
+          }}
+        >
+          {fsSize && (
+            <FlatList
+              ref={fsListRef}
+              data={imagesForList}
+              keyExtractor={(it, idx) => `${idx}-${it}`}
+              horizontal
+              pagingEnabled
+              showsHorizontalScrollIndicator={false}
+              initialScrollIndex={fsIndex}
+              getItemLayout={(_, index) => ({ length: fsSize.w, offset: fsSize.w * index, index })}
+              scrollEventThrottle={32}
+              onScroll={(e) => {
+                const i = Math.round(e.nativeEvent.contentOffset.x / fsSize.w);
+                if (i !== fsIndex && i >= 0 && i < imagesForList.length) setFsIndex(i);
+              }}
+              renderItem={({ item, index }) => (
+                <View style={{ width: fsSize.w, height: fsSize.h, alignItems: "center", justifyContent: "center", backgroundColor: "#000" }}>
+                  <ZoomableImage
+                    uri={item}
+                    width={fsSize.w}
+                    height={fsSize.h}
+                    zoom={index === fsIndex ? fsZoom : MIN_ZOOM}
+                    onZoomChange={setFsZoom}
+                  />
+                </View>
+              )}
+            />
+          )}
+
+          {imagesForList.length > 1 && (
+            <>
+              <Pressable
+                onPress={() => goToFullscreenIndex(fsIndex - 1)}
+                disabled={fsIndex === 0}
+                accessibilityRole="button"
+                accessibilityLabel="Previous image"
+                style={[styles.arrow, { left: 8, opacity: fsIndex === 0 ? 0.35 : 1 }]}
+              >
+                <Text style={styles.arrowText}>‹</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => goToFullscreenIndex(fsIndex + 1)}
+                disabled={fsIndex === imagesForList.length - 1}
+                accessibilityRole="button"
+                accessibilityLabel="Next image"
+                style={[styles.arrow, { right: 8, opacity: fsIndex === imagesForList.length - 1 ? 0.35 : 1 }]}
+              >
+                <Text style={styles.arrowText}>›</Text>
+              </Pressable>
+            </>
+          )}
+        </View>
+
+        <View style={styles.toolbar}>
+          <View style={styles.toolbarSide} />
+          <ZoomControls zoom={fsZoom} onChange={setFsZoom} />
+          <View style={[styles.toolbarSide, styles.toolbarRight]}>
+            {imagesForList.length > 1 && (
+              <SafeView style={styles.indexBadge}>
+                <Text style={styles.indexBadgeText}>
+                  {fsIndex + 1} / {imagesForList.length}
+                </Text>
               </SafeView>
             )}
-          />
-        </SafeView>
+          </View>
+        </View>
       </Modal>
     </SafeAreaView>
   );
 }
 
+const MIN_ZOOM = 1;
+const MAX_ZOOM = 4;
+const ZOOM_STEPS = [1, 1.5, 2, 3, 4];
+const useNativeDriver = Platform.OS !== "web";
+
+const nextZoomIn = (z: number) => ZOOM_STEPS.find((s) => s > z + 0.01) ?? MAX_ZOOM;
+const nextZoomOut = (z: number) =>
+  [...ZOOM_STEPS].reverse().find((s) => s < z - 0.01) ?? MIN_ZOOM;
+
+const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
+
+type PanBox = { zoom: number; width: number; height: number; aspect: number | null };
+
 /**
- * ZoomableImage - pinch to zoom + double-tap implemented via onPress timing.
+ * Keep a zoomed image from being dragged past its own edges.
+ * Uses the artwork's real shape (resizeMode "contain" leaves black bars), so you
+ * can only drag as far as the artwork actually overflows the frame.
  */
-function ZoomableImage({ uri, width, height, onTap }: { uri: string; width: number; height: number; onTap?: () => void }) {
-  const baseScale = useRef(new Animated.Value(1)).current;
+const clampPan = (p: { x: number; y: number }, b: PanBox) => {
+  let shownW = b.width;
+  let shownH = b.height;
+  if (b.aspect) {
+    if (b.aspect > b.width / b.height) shownH = b.width / b.aspect;
+    else shownW = b.height * b.aspect;
+  }
+  const maxX = Math.max(0, (shownW * b.zoom - b.width) / 2);
+  const maxY = Math.max(0, (shownH * b.zoom - b.height) / 2);
+  return { x: clamp(p.x, -maxX, maxX), y: clamp(p.y, -maxY, maxY) };
+};
+
+/** [ − ] 100% [ + ] zoom bar. */
+function ZoomControls({ zoom, onChange }: { zoom: number; onChange: (z: number) => void }) {
+  return (
+    <View style={styles.zoomControls}>
+      <CircleIconButton
+        icon="remove"
+        label="Zoom out"
+        onPress={() => onChange(nextZoomOut(zoom))}
+        disabled={zoom <= MIN_ZOOM + 0.01}
+      />
+      <Text style={styles.zoomLevel} accessibilityLiveRegion="polite">
+        {Math.round(zoom * 100)}%
+      </Text>
+      <CircleIconButton
+        icon="add"
+        label="Zoom in"
+        onPress={() => onChange(nextZoomIn(zoom))}
+        disabled={zoom >= MAX_ZOOM - 0.01}
+      />
+    </View>
+  );
+}
+
+/**
+ * ZoomableImage - controlled zoom (buttons / double-tap / pinch on native),
+ * and drag-to-pan while zoomed in (mouse or finger).
+ */
+function ZoomableImage({
+  uri,
+  width,
+  height,
+  zoom,
+  onZoomChange,
+  onTap,
+}: {
+  uri: string;
+  width: number;
+  height: number;
+  zoom: number;
+  onZoomChange: (z: number) => void;
+  onTap?: () => void;
+}) {
+  const baseScale = useRef(new Animated.Value(zoom)).current;
   const pinchScale = useRef(new Animated.Value(1)).current;
-  const lastScale = useRef(1);
+  const pan = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
+  const panOffset = useRef({ x: 0, y: 0 });
+  const [aspect, setAspect] = useState<number | null>(null); // artwork width / height
+  const live = useRef<PanBox>({ zoom, width, height, aspect }); // latest values for gesture callbacks
   const doubleTapRef = useRef<number | null>(null);
+  const lastDragEnd = useRef(0); // web fires a click after a mouse drag; ignore it
+
+  useEffect(() => {
+    let active = true;
+    Image.getSize(
+      uri,
+      (w, h) => active && w > 0 && h > 0 && setAspect(w / h),
+      () => {} // unknown shape: fall back to the frame size
+    );
+    return () => {
+      active = false;
+    };
+  }, [uri]);
+
+  // Animate to the new zoom level and keep the pan inside the new bounds.
+  useEffect(() => {
+    live.current = { zoom, width, height, aspect };
+    Animated.timing(baseScale, { toValue: zoom, duration: 200, useNativeDriver }).start(() => {
+      pinchScale.setValue(1);
+    });
+    const next = clampPan(panOffset.current, live.current);
+    panOffset.current = next;
+    Animated.timing(pan, { toValue: next, duration: 200, useNativeDriver }).start();
+  }, [zoom, width, height, aspect, baseScale, pinchScale, pan]);
+
+  const panResponder = useMemo(() => {
+    const shouldPan = (_: unknown, g: { dx: number; dy: number }) =>
+      live.current.zoom > MIN_ZOOM + 0.01 && (Math.abs(g.dx) > 3 || Math.abs(g.dy) > 3);
+    const target = (g: { dx: number; dy: number }) =>
+      clampPan({ x: panOffset.current.x + g.dx, y: panOffset.current.y + g.dy }, live.current);
+    return PanResponder.create({
+      onMoveShouldSetPanResponderCapture: shouldPan,
+      onMoveShouldSetPanResponder: shouldPan,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderMove: (_, g) => pan.setValue(target(g)),
+      onPanResponderRelease: (_, g) => {
+        panOffset.current = target(g);
+        lastDragEnd.current = Date.now();
+      },
+      onPanResponderTerminate: (_, g) => {
+        panOffset.current = target(g);
+        lastDragEnd.current = Date.now();
+      },
+    });
+  }, [pan]);
 
   const onPinchEvent = Animated.event<PinchGestureHandlerGestureEvent>(
     [{ nativeEvent: { scale: pinchScale } }],
-    { useNativeDriver: Platform.OS !== "web" }
+    { useNativeDriver }
   );
 
   const onPinchStateChange = (event: PinchGestureHandlerStateChangeEvent) => {
     if (event.nativeEvent.oldState === GHState.ACTIVE) {
-      let newScale = lastScale.current * event.nativeEvent.scale;
-      newScale = Math.max(1, Math.min(newScale, 4));
-      lastScale.current = newScale;
+      const newScale = clamp(live.current.zoom * event.nativeEvent.scale, MIN_ZOOM, MAX_ZOOM);
       baseScale.setValue(newScale);
       pinchScale.setValue(1);
+      onZoomChange(newScale);
     }
   };
 
   const animatedScale = Animated.multiply(baseScale, pinchScale);
+  const zoomed = zoom > MIN_ZOOM + 0.01;
 
   const handlePress = (_e?: GestureResponderEvent) => {
     const now = Date.now();
+    if (now - lastDragEnd.current < 300) return; // this "click" was the end of a drag
     const last = doubleTapRef.current ?? 0;
 
+    // Double tap: toggle between 100% and 200%.
     if (now - last < 300) {
-      const toValue = lastScale.current > 1.1 ? 1 : 2;
-      lastScale.current = toValue;
-      Animated.timing(baseScale, { toValue, duration: 200, useNativeDriver: Platform.OS !== "web" }).start(() => {
-        pinchScale.setValue(1);
-      });
+      onZoomChange(live.current.zoom > 1.1 ? MIN_ZOOM : 2);
       doubleTapRef.current = null;
       return;
     }
@@ -494,63 +714,59 @@ function ZoomableImage({ uri, width, height, onTap }: { uri: string; width: numb
     setTimeout(() => {
       if (doubleTapRef.current === now) {
         doubleTapRef.current = null;
-        if (lastScale.current > 1.05) {
-          lastScale.current = 1;
-          Animated.timing(baseScale, { toValue: 1, duration: 200, useNativeDriver: Platform.OS !== "web" }).start(() => {
-            pinchScale.setValue(1);
-          });
+        // Single tap: reset if zoomed, otherwise open fullscreen (when allowed).
+        if (live.current.zoom > MIN_ZOOM + 0.01) {
+          onZoomChange(MIN_ZOOM);
           return;
         }
-        if (onTap) {
-          onTap();
-        }
+        onTap?.();
       }
     }, 320);
   };
 
-  if (Platform.OS === "web") {
-    return (
-      <Animated.View style={{ width, height, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
-        <Pressable onPress={handlePress} style={{ width, height, alignItems: "center", justifyContent: "center" }}>
-          <Animated.Image
-            source={{ uri }}
-            style={[
-              {
-                width: width ?? 100,
-                height: height ?? 100,
-                transform: [{ scale: animatedScale }],
-              } as any,
-            ]}
-            resizeMode="contain"
-            onError={(e) => {
-              console.warn("Image load error:", e.nativeEvent?.error);
-            }}
-          />
-        </Pressable>
-      </Animated.View>
-    );
-  }
+  const content = (
+    <Animated.View
+      {...panResponder.panHandlers}
+      style={[
+        { width, height, alignItems: "center", justifyContent: "center", overflow: "hidden" },
+        // Web: let a zoomed image take touch drags instead of the page scrolling.
+        Platform.OS === "web" && ({ touchAction: zoomed ? "none" : "auto" } as any),
+      ]}
+    >
+      <Pressable
+        onPress={handlePress}
+        style={[
+          { width, height, alignItems: "center", justifyContent: "center" },
+          Platform.OS === "web" && ({ cursor: zoomed ? "grab" : "pointer" } as any),
+        ]}
+      >
+        <Animated.Image
+          source={{ uri }}
+          style={[
+            {
+              width: width ?? 100,
+              height: height ?? 100,
+              transform: [
+                { translateX: pan.x },
+                { translateY: pan.y },
+                { scale: animatedScale },
+              ],
+            } as any,
+          ]}
+          resizeMode="contain"
+          onError={(e) => {
+            console.warn("Image load error:", e.nativeEvent?.error);
+          }}
+        />
+      </Pressable>
+    </Animated.View>
+  );
+
+  if (Platform.OS === "web") return content;
 
   return (
     <PinchGestureHandler onGestureEvent={onPinchEvent} onHandlerStateChange={onPinchStateChange}>
-      <Animated.View style={{ width, height, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
-        <Pressable onPress={handlePress} style={{ width, height, alignItems: "center", justifyContent: "center" }}>
-          <Animated.Image
-            source={{ uri }}
-            style={[
-              {
-                width: width ?? 100,
-                height: height ?? 100,
-                transform: [{ scale: animatedScale }],
-              } as any,
-            ]}
-            resizeMode="contain"
-            onError={(e) => {
-              console.warn("Image load error:", e.nativeEvent?.error);
-            }}
-          />
-        </Pressable>
-      </Animated.View>
+      {content}
     </PinchGestureHandler>
   );
 }
@@ -642,9 +858,6 @@ const styles = StyleSheet.create({
     textShadowRadius: 10
   },
   indexBadge: {
-    position: "absolute",
-    right: 16,
-    bottom: 12,
     backgroundColor: "rgba(0,0,0,0.6)",
     paddingHorizontal: 8,
     paddingVertical: 6,
@@ -652,15 +865,43 @@ const styles = StyleSheet.create({
   },
   indexBadgeText: { color: "#fff", fontSize: 12 },
   shareButton: {
-    position: "absolute",
-    left: 16,
-    bottom: 16,
     backgroundColor: "rgba(255,255,255,0.06)",
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,
   },
   shareText: { color: "#fff", fontSize: 13 },
+
+  toolbar: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+    backgroundColor: "#000",
+  },
+  toolbarSide: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  toolbarRight: {
+    justifyContent: "flex-end",
+  },
+  zoomControls: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 4,
+    borderRadius: 24,
+    backgroundColor: "rgba(0, 0, 0, 0.55)",
+    zIndex: 35,
+  },
+  zoomLevel: {
+    color: "#fff",
+    fontSize: 12,
+    fontWeight: "600",
+    minWidth: 44,
+    textAlign: "center",
+  },
 
   descriptionArea: {
     paddingHorizontal: 16,
