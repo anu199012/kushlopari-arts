@@ -1,4 +1,5 @@
 import { Image } from "expo-image";
+import { PageHead } from "@/components/page-head";
 import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
 import {
@@ -202,6 +203,7 @@ export default function AdminScreen() {
   if (authLoading) {
     return (
       <SafeAreaView style={styles.page}>
+        <PageHead title="Admin" path="/admin" noindex />
         <ActivityIndicator color="#fff" />
       </SafeAreaView>
     );
@@ -210,6 +212,7 @@ export default function AdminScreen() {
   if (!isAdmin) {
     return (
       <SafeAreaView style={styles.page}>
+        <PageHead title="Admin" path="/admin" noindex />
         <View style={styles.loginCard}>
           <Text style={styles.title}>Admin login</Text>
           <Text style={styles.hint}>
@@ -252,6 +255,7 @@ export default function AdminScreen() {
 
   return (
     <SafeAreaView style={styles.page}>
+      <PageHead title="Admin" path="/admin" noindex />
       <View style={styles.topBar}>
         <Text style={styles.title}>Admin · Images</Text>
         <View style={styles.topActions}>

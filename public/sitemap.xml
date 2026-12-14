@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Update when categories are added or removed (category pages are /category/<Firestore document id>). -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://kushalopariarts.in/</loc></url>
+  <url><loc>https://kushalopariarts.in/explore</loc></url>
+  <url><loc>https://kushalopariarts.in/category/Caricature%20Pencil%20Art%20</loc></url>
+  <url><loc>https://kushalopariarts.in/category/MarkerDotArt</loc></url>
+  <url><loc>https://kushalopariarts.in/category/NailString%20Art</loc></url>
+  <url><loc>https://kushalopariarts.in/category/OAwHf1ilMPaJXsnrCT5j</loc></url>
+  <url><loc>https://kushalopariarts.in/category/Oil%27s%20on%20wood%20plank</loc></url>
+  <url><loc>https://kushalopariarts.in/category/Pencil%20on%20wood%20Plank</loc></url>
+  <url><loc>https://kushalopariarts.in/category/Pet%20Potrait</loc></url>
+  <url><loc>https://kushalopariarts.in/category/Realistic%20Pencil%20Potrait</loc></url>
+  <url><loc>https://kushalopariarts.in/category/Rough%20Sketching</loc></url>
+  <url><loc>https://kushalopariarts.in/category/String%20Art</loc></url>
+  <url><loc>https://kushalopariarts.in/category/WaterColor%20Art%20</loc></url>
+  <url><loc>https://kushalopariarts.in/category/oil%27s%20on%20canvas%20painting</loc></url>
+</urlset>
