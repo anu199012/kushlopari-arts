@@ -20,6 +20,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppHeader } from "@/components/app-header";
+import { CircleIconButton } from "@/components/circle-icon-button";
 import { db } from "../../src/firebaseConfig";
 import {
   normalizeCategoryData,
@@ -261,6 +262,12 @@ export default function HomeScreen() {
       (searchText &&
         name.toLowerCase().includes(searchText.toLowerCase()));
 
+    const openCategory = () =>
+      router.push({
+        pathname: "/category/[id]",
+        params: { id: String(item.id) },
+      });
+
     return (
       <Animated.View
         style={[
@@ -273,12 +280,7 @@ export default function HomeScreen() {
         <Pressable
           onHoverIn={() => setHoveredId(String(item.id))}
           onHoverOut={() => setHoveredId(null)}
-          onPress={() =>
-            router.push({
-              pathname: "/category/[id]",
-              params: { id: String(item.id) },
-            })
-          }
+          onPress={openCategory}
           style={{
             width: cardWidth,
             // height: cardHeight, // Let height be determined by content
@@ -298,18 +300,18 @@ export default function HomeScreen() {
             />
           )}
 
-          <View
-            style={{
-              paddingHorizontal: 8,
-              marginTop: 8,
-            }}
-          >
-            <Text
-              style={{ color: "white", fontSize: 13, fontWeight: "600" }}
-              numberOfLines={2}
-            >
+          <View style={styles.titleRow}>
+            <Text style={styles.titleText} numberOfLines={2}>
               {name}
             </Text>
+            <CircleIconButton
+              icon="eye-outline"
+              label="View Artwork"
+              onPress={openCategory}
+              highlighted={!!active}
+              // Keep the 40px tap target without making the title row taller.
+              style={styles.viewButton}
+            />
           </View>
         </Pressable>
       </Animated.View>
@@ -401,6 +403,22 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
+  titleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 8,
+    marginTop: 8,
+    gap: 8,
+  },
+  viewButton: {
+    marginVertical: -6,
+  },
+  titleText: {
+    flex: 1,
+    color: "white",
+    fontSize: 13,
+    fontWeight: "600",
+  },
   loadingWrap: {
     flex: 1,
     backgroundColor: "black",
